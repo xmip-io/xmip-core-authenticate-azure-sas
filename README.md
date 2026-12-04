@@ -1,6 +1,6 @@
 # xmip-core-authenticate-azure-sas
 
-Authenticate by the Shared Access Signature every `servicebus.windows.net` namespace takes, both sides: a token a Location sends, made with the shared access policy key a Party holds, and a far end's token read into a claim the gates check. A technology of [xmip-core-authenticate](https://github.com/IlleNilsson/xmip-core-authenticate).
+Authenticate by the Shared Access Signature every `servicebus.windows.net` namespace takes, both sides: a token a Location sends, made with the shared access policy key a Party holds, and a far end's token read into a claim the gates check. A technology of [xmip-core-authenticate](https://github.com/xmip-io/xmip-core-authenticate).
 
 A token says three things:
 
@@ -22,4 +22,4 @@ The module declares its own mechanism, `azure-sas`, a shared secret that authent
 ## Verification
 
 The included workflow is manual-only and calls the versioned shared workflow at
-`IlleNilsson/.github@v1`.
+`xmip-io/.github@v1`.

@@ -3,7 +3,7 @@ name = "xmip-core-authenticate-azure-sas"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-repository = "https://github.com/IlleNilsson/xmip-core-authenticate-azure-sas"
+repository = "https://github.com/xmip-io/xmip-core-authenticate-azure-sas"
 description = "Authenticate by the Shared Access Signature a servicebus.windows.net namespace takes, both sides: a token a Location sends made with a Party's shared access policy key, and a far end's token read into a claim the gates check. A xmip-core-authenticate technology."
 publish.workspace = true
 
