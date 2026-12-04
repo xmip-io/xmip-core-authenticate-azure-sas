@@ -1,0 +1,141 @@
+use std::sync::Arc;
+
+use super::*;
+use authenticate::admit::{Admit, Answer, Gated, Inward, Opening, Proving};
+use authenticate::present::{Channel, Identity, Presenter, Step};
+use net::http::Request;
+use net::http::signing::challenge;
+use present::AUTHORIZATION;
+use xcore::{Secret, SecretKind, SecretName};
+
+const RESOURCE: &str = "http://ns.servicebus.windows.net/orders";
+const POLICY: &str = "RootManageSharedAccessKey";
+
+fn secret(value: &str) -> Secret {
+    let name = SecretName::new("party-x.sas").expect("a name");
+    Secret::new(name, SecretKind::Password, value.as_bytes().to_vec()).expect("a secret")
+}
+
+/// What a far end holding [`POLICY`]'s key `secret`, its clock at `at`,
+/// answers `request`.
+fn answered(request: &Request, at: u64) -> Answer {
+    let gate = SasAuthenticator::new()
+        .holding(POLICY, secret("secret"))
+        .with_clock(move || at);
+    let inward: Vec<Arc<dyn Inward>> = vec![Arc::new(SasInward)];
+    let admit = Gated::new(inward, Arc::new(Proving(vec![Arc::new(gate)])));
+    let challenge = challenge("", request, request.body.len() as u64).expect("written");
+    admit
+        .exchange(SCHEME, &Opening::on(Channel::protected()))
+        .expect("offered")
+        .step(&challenge)
+}
+
+fn refused(answer: &Answer) -> &str {
+    match answer {
+        Answer::Refused(why) => why,
+        answer => panic!("refused: {answer:?}"),
+    }
+}
+
+#[test]
+fn the_mechanism_is_declared_here_as_a_shared_secret_that_authenticates() {
+    let declared = mechanism();
+    assert_eq!(declared.name(), "azure-sas");
+    assert_eq!(declared.module(), "xmip-core-authenticate-azure-sas");
+    assert_eq!(declared.class(), IdentityClass::SharedSecret);
+    assert_eq!(declared.layer(), Layer::Transport);
+    assert!(declared.authenticates());
+    assert!(now() > 1_700_000_000);
+}
+
+#[test]
+fn a_token_is_written_as_the_namespace_wants_it_and_reads_back() {
+    let token = token(POLICY, b"secret", RESOURCE, 1_800_000_000);
+    assert!(token.starts_with(
+        "SharedAccessSignature sr=http%3A%2F%2Fns.servicebus.windows.net%2Forders&sig="
+    ));
+    assert!(token.ends_with("&se=1800000000&skn=RootManageSharedAccessKey"));
+    let read = parse(&token).expect("a token");
+    assert_eq!(read.resource, RESOURCE);
+    assert_eq!(read.expiry, 1_800_000_000);
+    assert_eq!(read.policy, POLICY);
+    assert_eq!(
+        (read.namespace(), read.path()),
+        ("http://ns.servicebus.windows.net", "/orders")
+    );
+    assert!(!read.signature.contains('%'), "decoded");
+    assert!(parse("SharedAccessSignature sr=a&sig=b&se=soon&skn=p").is_err());
+    assert!(parse("SharedAccessSignature sr=a&sig=b&se=1").is_err());
+}
+
+#[test]
+fn the_presenter_makes_a_token_for_the_resource_good_for_five_minutes() {
+    let held = secret("secret");
+    let request = Request::new("POST", "/orders/messages").header("Host", "ns.local");
+    let mut making = SasPresenter
+        .present(
+            Identity::new(POLICY, &held),
+            AUTHORIZATION,
+            &Channel::protected(),
+        )
+        .expect("presented");
+    let before = now();
+    let challenge = challenge(RESOURCE, &request, 0).expect("written");
+    let Step::Send(said) = making.step(&challenge).expect("made") else {
+        panic!("a token");
+    };
+    assert!(matches!(making.step(&[]), Ok(Step::Done)), "said once");
+    let made = parse(said.text().expect("text")).expect("a token");
+    assert_eq!(
+        (made.resource.as_str(), made.policy.as_str()),
+        (RESOURCE, POLICY)
+    );
+    assert!((before + LIFETIME..=now() + LIFETIME).contains(&made.expiry));
+    let sent = request.header("Authorization", said.text().expect("text"));
+    assert!(matches!(answered(&sent, before), Answer::Admitted { user, .. } if user == POLICY));
+    let nowhere =
+        net::http::signing::challenge("", &Request::new("POST", "/"), 0).expect("written");
+    let mut making = SasPresenter
+        .present(
+            Identity::new(POLICY, &held),
+            AUTHORIZATION,
+            &Channel::protected(),
+        )
+        .expect("presented");
+    assert!(making.step(&nowhere).is_err(), "a token is for a resource");
+    let nobody = SasPresenter
+        .present(
+            Identity::new("", &held),
+            AUTHORIZATION,
+            &Channel::protected(),
+        )
+        .err()
+        .expect("refused");
+    assert!(nobody.message.contains("party-x.sas"), "{nobody}");
+}
+
+#[test]
+fn a_wrong_key_an_expired_token_and_another_resource_are_each_refused_by_subcode() {
+    let sent = |key: &str, resource: &str, expiry: u64| {
+        let token = token(POLICY, key.as_bytes(), resource, expiry);
+        Request::new("POST", "/orders/messages").header("Authorization", &token)
+    };
+    assert!(matches!(
+        answered(&sent("secret", RESOURCE, 2_000), 1_000),
+        Answer::Admitted { .. }
+    ));
+    assert!(refused(&answered(&sent("wrong", RESOURCE, 2_000), 1_000)).contains("Refused"));
+    assert!(refused(&answered(&sent("secret", RESOURCE, 1_000), 1_000)).starts_with("40102"));
+    let elsewhere = "http://ns.servicebus.windows.net/invoices";
+    let other = refused(&answered(&sent("secret", elsewhere, 2_000), 1_000)).to_string();
+    assert!(other.contains("another resource"), "{other}");
+    let by_other = token("other", b"secret", RESOURCE, 2_000);
+    let request = Request::new("POST", "/orders").header("Authorization", &by_other);
+    assert!(refused(&answered(&request, 1_000)).contains("Refused"));
+    assert!(refused(&answered(&Request::new("POST", "/"), 1_000)).starts_with("40105"));
+    let bare = Request::new("POST", "/").header("Authorization", "Bearer x");
+    assert!(refused(&answered(&bare, 1_000)).starts_with("40104"));
+    let gate = SasAuthenticator::new().holding(POLICY, secret("secret"));
+    assert!(!format!("{gate:?}").contains("secret"), "never the key");
+}

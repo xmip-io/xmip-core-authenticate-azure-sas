@@ -1,21 +1,35 @@
 [package]
-name = "xmip-template-rust"
+name = "xmip-core-authenticate-azure-sas"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-repository = "https://github.com/IlleNilsson/xmip-template-rust"
-description = "Starter template for a Rust Xmip module repository."
+repository = "https://github.com/IlleNilsson/xmip-core-authenticate-azure-sas"
+description = "Authenticate by the Shared Access Signature a servicebus.windows.net namespace takes, both sides: a token a Location sends made with a Party's shared access policy key, and a far end's token read into a claim the gates check. A xmip-core-authenticate technology."
 publish.workspace = true
 
 [lib]
 path = "src/lib.rs"
 
-# Another estate crate is taken from the root's [workspace.dependencies], by
-# path, under the key the root holds for it, with what is this crate's own
-# beside it (TEMPLATE_SETUP.md, *Depending on another Xmip module*):
-#
-#     xmip-context = { workspace = true }
 [dependencies]
+# A Technology depends on its parent Capability, never the reverse
+# (repository-model.md), and on no sibling (ADR-0050 section 6): the
+# capability's error, its presenting and admitting traits and its gate.
+authenticate = { workspace = true }
+# The mechanism's type (xcore::Mechanism), which this module declares as the
+# one that implements it, the secret a key is held as, and the one clock a
+# token's expiry is counted on.
+xcore = { workspace = true }
+# The claim a far end's token is read into, `identify::Presented`, and the
+# verdict the gate gives it, xmip-core-context's.
+identify = { workspace = true }
+context = { workspace = true }
+# The estate's HMAC-SHA256 (codec::digest), base 64 and percent encoding,
+# which a token is made of.
+codec = { workspace = true }
+# The HTTP request a token rides on (net::http::Request), the challenge it
+# reaches both sides in (net::http::signing) and the URL its resource is
+# (net::Target), the estate's one of each.
+net = { workspace = true }
 
 [lints]
 workspace = true
