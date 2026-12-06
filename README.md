@@ -17,7 +17,9 @@ It is written `SharedAccessSignature sr=<resource>&sig=<signature>&se=<expiry>&s
 
 A transport hands the request to both sides as one challenge (`net::http::signing`): the scope's line, the resource the token is for, then the head as it travels. Neither the body nor the request is signed. A token is good for every request at its resource until it expires, and TLS is what keeps it from being read on the way.
 
-The module declares its own mechanism, `azure-sas`, a shared secret that authenticates at the transport (`mechanism()`). It is the mechanism's computation in its own module (the owner, 2026-12-04: *Each authentication should be in its module aka repo*). Until then it was the azure transport's `sas`. A transport keeps only what frames the token, and links no mechanism (ADR-0068).
+The module declares its own mechanism, `azure-sas`, a shared secret that authenticates at the transport (`mechanism()`). It is the mechanism's computation in its own module (the owner, 2026-12-04: *Each authentication should be in its module aka repo*). A transport keeps only what frames the token, and links no mechanism (ADR-0068).
+
+`xmip-service` links the presenter, behind `authenticate-azure-sas`, which the Event Hubs and Service Bus transports bring. The inward side serves the tests' far ends alone (open problem 33).
 
 ## Verification
 
