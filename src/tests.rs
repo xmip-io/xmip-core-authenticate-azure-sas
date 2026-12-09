@@ -1,3 +1,4 @@
+use std::assert_matches;
 use std::sync::Arc;
 
 use super::*;
@@ -88,19 +89,20 @@ fn the_presenter_makes_a_token_for_the_resource_good_for_five_minutes() {
     let Step::Send(said) = making.step(&challenge).expect("a token should be made") else {
         panic!("a token");
     };
-    assert!(matches!(making.step(&[]), Ok(Step::Done)), "said once");
+    assert_matches!(making.step(&[]), Ok(Step::Done), "said once");
     let made =
         parse(said.text().expect("the token should be text")).expect("the token should read back");
     assert_eq!(
         (made.resource.as_str(), made.policy.as_str()),
         (RESOURCE, POLICY)
     );
-    assert!((before + LIFETIME..=now() + LIFETIME).contains(&made.expiry));
+    let good = before.saturating_add(LIFETIME)..=now().saturating_add(LIFETIME);
+    assert!(good.contains(&made.expiry));
     let sent = request.header(
         "Authorization",
         said.text().expect("the token should be text"),
     );
-    assert!(matches!(answered(&sent, before), Answer::Admitted { user, .. } if user == POLICY));
+    assert_matches!(answered(&sent, before), Answer::Admitted { user, .. } if user == POLICY);
     let nowhere = net::http::signing::challenge("", &Request::new("POST", "/"), 0)
         .expect("the request should be written as a challenge");
     let mut making = SasPresenter
@@ -128,10 +130,10 @@ fn a_wrong_key_an_expired_token_and_another_resource_are_each_refused_by_subcode
         let token = token(POLICY, key.as_bytes(), resource, expiry);
         Request::new("POST", "/orders/messages").header("Authorization", &token)
     };
-    assert!(matches!(
+    assert_matches!(
         answered(&sent("secret", RESOURCE, 2_000), 1_000),
         Answer::Admitted { .. }
-    ));
+    );
     assert!(refused(&answered(&sent("wrong", RESOURCE, 2_000), 1_000)).contains("Refused"));
     assert!(refused(&answered(&sent("secret", RESOURCE, 1_000), 1_000)).starts_with("40102"));
     let elsewhere = "http://ns.servicebus.windows.net/invoices";

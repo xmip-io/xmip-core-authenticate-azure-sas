@@ -158,9 +158,12 @@ impl Authenticator for SasAuthenticator {
             })
         };
         let (resource, expiry, signature) = (proof(RESOURCE)?, proof(EXPIRY)?, proof(SIGNATURE)?);
-        let expiry: u64 = expiry
-            .parse()
-            .map_err(|_| AuthenticateError::new("40104: Malformed authorization token"))?;
+        // Service Bus answers every malformed token with its one subcode.
+        let Ok(expiry) = expiry.parse::<u64>() else {
+            return Err(AuthenticateError::new(
+                "40104: Malformed authorization token",
+            ));
+        };
         if expiry <= (self.clock)() {
             return Err(AuthenticateError::new("40102: Expired authorization token"));
         }

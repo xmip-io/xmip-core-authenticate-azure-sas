@@ -1,4 +1,7 @@
 #![forbid(unsafe_code)]
+// A Party's bytes and text are read here: every offset, length and index is
+// checked and refused when it does not fit, never wrapped or a panic.
+#![warn(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 
 //! Authenticate by the Shared Access Signature every
 //! `servicebus.windows.net` namespace takes: what a request carries to
@@ -127,9 +130,12 @@ impl Token {
     /// The path the token covers under its namespace, opening with `/`.
     #[must_use]
     pub fn path(&self) -> &str {
-        match &self.resource[self.namespace().len()..] {
-            "" => "/",
-            path => path,
+        match self.resource.get(self.namespace().len()..) {
+            Some("") => "/",
+            Some(path) => path,
+            // Never, as the namespace opens the resource; were it not, the
+            // resource whole, which no request's path starts with.
+            None => &self.resource,
         }
     }
 }
@@ -156,7 +162,14 @@ pub fn parse(authorization: &str) -> Result<Token, AuthenticateError> {
         match name.as_str() {
             "sr" => token.resource = value,
             "sig" => token.signature = value,
-            "se" => token.expiry = value.parse().map_err(|_| malformed())?,
+            "se" => {
+                // Service Bus answers every malformed token with its one
+                // subcode, so the expiry's own fault is not said.
+                let Ok(expiry) = value.parse() else {
+                    return Err(malformed());
+                };
+                token.expiry = expiry;
+            }
             "skn" => token.policy = value,
             _ => return Err(malformed()),
         }
