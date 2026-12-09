@@ -50,6 +50,8 @@ pub mod present;
 pub use admit::{SasAuthenticator, SasInward};
 pub use present::SasPresenter;
 
+use std::fmt::NumBuffer;
+
 use authenticate::AuthenticateError;
 use codec::base64;
 use codec::digest::HmacSha256;
@@ -93,7 +95,9 @@ pub fn token(policy: &str, key: &[u8], resource: &str, expiry: u64) -> String {
 #[must_use]
 pub fn mac(key: &[u8], encoded_resource: &str, expiry: u64) -> HmacSha256 {
     let mut mac = HmacSha256::new(key);
-    mac.update(format!("{encoded_resource}\n{expiry}").as_bytes());
+    mac.update(encoded_resource.as_bytes());
+    mac.update(b"\n");
+    mac.update(expiry.format_into(&mut NumBuffer::new()).as_bytes());
     mac
 }
 

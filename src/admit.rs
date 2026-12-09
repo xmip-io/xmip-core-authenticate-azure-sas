@@ -115,8 +115,8 @@ impl SasAuthenticator {
     /// The same, holding `secret`, as the portal shows it, as the key of
     /// `policy`.
     #[must_use]
-    pub fn holding(mut self, policy: &str, secret: Secret) -> Self {
-        self.keys.insert(policy.to_string(), secret);
+    pub fn holding(mut self, policy: impl Into<String>, secret: Secret) -> Self {
+        self.keys.insert(policy.into(), secret);
         self
     }
 
@@ -132,7 +132,7 @@ impl SasAuthenticator {
 impl fmt::Debug for SasAuthenticator {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_tuple("SasAuthenticator")
-            .field(&self.keys.keys().collect::<Vec<_>>())
+            .field(&self.keys.keys())
             .finish()
     }
 }
