@@ -115,8 +115,8 @@ impl SasAuthenticator {
     /// The same, holding `secret`, as the portal shows it, as the key of
     /// `policy`.
     #[must_use]
-    pub fn holding(mut self, policy: &str, secret: Secret) -> Self {
-        self.keys.insert(policy.to_string(), secret);
+    pub fn holding(mut self, policy: impl Into<String>, secret: Secret) -> Self {
+        self.keys.insert(policy.into(), secret);
         self
     }
 
@@ -132,7 +132,7 @@ impl SasAuthenticator {
 impl fmt::Debug for SasAuthenticator {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_tuple("SasAuthenticator")
-            .field(&self.keys.keys().collect::<Vec<_>>())
+            .field(&self.keys.keys())
             .finish()
     }
 }
@@ -158,9 +158,12 @@ impl Authenticator for SasAuthenticator {
             })
         };
         let (resource, expiry, signature) = (proof(RESOURCE)?, proof(EXPIRY)?, proof(SIGNATURE)?);
-        let expiry: u64 = expiry
-            .parse()
-            .map_err(|_| AuthenticateError::new("40104: Malformed authorization token"))?;
+        // Service Bus answers every malformed token with its one subcode.
+        let Ok(expiry) = expiry.parse::<u64>() else {
+            return Err(AuthenticateError::new(
+                "40104: Malformed authorization token",
+            ));
+        };
         if expiry <= (self.clock)() {
             return Err(AuthenticateError::new("40102: Expired authorization token"));
         }

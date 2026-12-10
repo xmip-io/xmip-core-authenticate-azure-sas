@@ -75,7 +75,8 @@ impl Exchange for Making {
                 "a Shared Access Signature is made for a resource, and the request names none",
             ));
         }
-        let made = token(&self.policy, key.value(), &signing.scope, now() + LIFETIME);
+        let expiry = now().saturating_add(LIFETIME);
+        let made = token(&self.policy, key.value(), &signing.scope, expiry);
         Ok(Step::Send(Said::from(made)))
     }
 }

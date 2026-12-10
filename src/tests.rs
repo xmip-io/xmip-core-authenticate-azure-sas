@@ -1,3 +1,4 @@
+use std::assert_matches;
 use std::sync::Arc;
 
 use super::*;
@@ -12,8 +13,9 @@ const RESOURCE: &str = "http://ns.servicebus.windows.net/orders";
 const POLICY: &str = "RootManageSharedAccessKey";
 
 fn secret(value: &str) -> Secret {
-    let name = SecretName::new("party-x.sas").expect("a name");
-    Secret::new(name, SecretKind::Password, value.as_bytes().to_vec()).expect("a secret")
+    let name = SecretName::new("party-x.sas").expect("the secret's name should be valid");
+    Secret::new(name, SecretKind::Password, value.as_bytes().to_vec())
+        .expect("the key should make a secret")
 }
 
 /// What a far end holding [`POLICY`]'s key `secret`, its clock at `at`,
@@ -24,10 +26,11 @@ fn answered(request: &Request, at: u64) -> Answer {
         .with_clock(move || at);
     let inward: Vec<Arc<dyn Inward>> = vec![Arc::new(SasInward)];
     let admit = Gated::new(inward, Arc::new(Proving(vec![Arc::new(gate)])));
-    let challenge = challenge("", request, request.body.len() as u64).expect("written");
+    let challenge = challenge("", request, request.body.len() as u64)
+        .expect("the request should be written as a challenge");
     admit
         .exchange(SCHEME, &Opening::on(Channel::protected()))
-        .expect("offered")
+        .expect("the Shared Access Signature should be offered")
         .step(&challenge)
 }
 
@@ -56,7 +59,7 @@ fn a_token_is_written_as_the_namespace_wants_it_and_reads_back() {
         "SharedAccessSignature sr=http%3A%2F%2Fns.servicebus.windows.net%2Forders&sig="
     ));
     assert!(token.ends_with("&se=1800000000&skn=RootManageSharedAccessKey"));
-    let read = parse(&token).expect("a token");
+    let read = parse(&token).expect("the token should read back");
     assert_eq!(read.resource, RESOURCE);
     assert_eq!(read.expiry, 1_800_000_000);
     assert_eq!(read.policy, POLICY);
@@ -79,30 +82,36 @@ fn the_presenter_makes_a_token_for_the_resource_good_for_five_minutes() {
             AUTHORIZATION,
             &Channel::protected(),
         )
-        .expect("presented");
+        .expect("the policy's key should be presented");
     let before = now();
-    let challenge = challenge(RESOURCE, &request, 0).expect("written");
-    let Step::Send(said) = making.step(&challenge).expect("made") else {
+    let challenge =
+        challenge(RESOURCE, &request, 0).expect("the request should be written as a challenge");
+    let Step::Send(said) = making.step(&challenge).expect("a token should be made") else {
         panic!("a token");
     };
-    assert!(matches!(making.step(&[]), Ok(Step::Done)), "said once");
-    let made = parse(said.text().expect("text")).expect("a token");
+    assert_matches!(making.step(&[]), Ok(Step::Done), "said once");
+    let made =
+        parse(said.text().expect("the token should be text")).expect("the token should read back");
     assert_eq!(
         (made.resource.as_str(), made.policy.as_str()),
         (RESOURCE, POLICY)
     );
-    assert!((before + LIFETIME..=now() + LIFETIME).contains(&made.expiry));
-    let sent = request.header("Authorization", said.text().expect("text"));
-    assert!(matches!(answered(&sent, before), Answer::Admitted { user, .. } if user == POLICY));
-    let nowhere =
-        net::http::signing::challenge("", &Request::new("POST", "/"), 0).expect("written");
+    let good = before.saturating_add(LIFETIME)..=now().saturating_add(LIFETIME);
+    assert!(good.contains(&made.expiry));
+    let sent = request.header(
+        "Authorization",
+        said.text().expect("the token should be text"),
+    );
+    assert_matches!(answered(&sent, before), Answer::Admitted { user, .. } if user == POLICY);
+    let nowhere = net::http::signing::challenge("", &Request::new("POST", "/"), 0)
+        .expect("the request should be written as a challenge");
     let mut making = SasPresenter
         .present(
             Identity::new(POLICY, &held),
             AUTHORIZATION,
             &Channel::protected(),
         )
-        .expect("presented");
+        .expect("the policy's key should be presented");
     assert!(making.step(&nowhere).is_err(), "a token is for a resource");
     let nobody = SasPresenter
         .present(
@@ -111,7 +120,7 @@ fn the_presenter_makes_a_token_for_the_resource_good_for_five_minutes() {
             &Channel::protected(),
         )
         .err()
-        .expect("refused");
+        .expect("a key presented for no policy should be refused");
     assert!(nobody.message.contains("party-x.sas"), "{nobody}");
 }
 
@@ -121,14 +130,15 @@ fn a_wrong_key_an_expired_token_and_another_resource_are_each_refused_by_subcode
         let token = token(POLICY, key.as_bytes(), resource, expiry);
         Request::new("POST", "/orders/messages").header("Authorization", &token)
     };
-    assert!(matches!(
+    assert_matches!(
         answered(&sent("secret", RESOURCE, 2_000), 1_000),
         Answer::Admitted { .. }
-    ));
+    );
     assert!(refused(&answered(&sent("wrong", RESOURCE, 2_000), 1_000)).contains("Refused"));
     assert!(refused(&answered(&sent("secret", RESOURCE, 1_000), 1_000)).starts_with("40102"));
     let elsewhere = "http://ns.servicebus.windows.net/invoices";
-    let other = refused(&answered(&sent("secret", elsewhere, 2_000), 1_000)).to_string();
+    let other = answered(&sent("secret", elsewhere, 2_000), 1_000);
+    let other = refused(&other);
     assert!(other.contains("another resource"), "{other}");
     let by_other = token("other", b"secret", RESOURCE, 2_000);
     let request = Request::new("POST", "/orders").header("Authorization", &by_other);
