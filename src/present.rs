@@ -6,12 +6,13 @@
 //! and its secret the policy's key, as the portal shows it. The challenge is
 //! the request as `net::http::signing` writes it, its scope line the
 //! resource the token is for; what is said is the `Authorization` value, a
-//! token good for [`crate::LIFETIME`] from now. A token is made whatever
-//! protects the channel, and TLS is what keeps one from being read on the
-//! way.
+//! token good for [`crate::LIFETIME`] from now. Whoever reads a token may use
+//! it until then, so none is made for a clear channel.
 
 use authenticate::AuthenticateError;
-use authenticate::present::{Channel, Exchange, Form, Frame, Identity, Presenter, Said, Step};
+use authenticate::present::{
+    Channel, Exchange, Form, Frame, Identity, Presenter, Said, Step, kept_secret, unpresented,
+};
 use xcore::{Mechanism, Secret, SecretKind};
 
 use crate::{LIFETIME, SCHEME, now, token};
@@ -37,11 +38,17 @@ impl Presenter for SasPresenter {
         &self,
         identity: Identity<'_>,
         form: Form,
-        _channel: &Channel,
+        channel: &Channel,
     ) -> Result<Box<dyn Exchange>, AuthenticateError> {
         if form != AUTHORIZATION {
-            return Err(authenticate::present::unpresented(&self.mechanism(), form));
+            return Err(unpresented(&self.mechanism(), form));
         }
+        kept_secret(
+            &self.mechanism(),
+            form,
+            *channel,
+            "a token is good to whoever reads it until it expires",
+        )?;
         identity.held(SecretKind::Password, "azure-sas")?;
         if identity.value.is_empty() {
             return Err(AuthenticateError::new(format!(

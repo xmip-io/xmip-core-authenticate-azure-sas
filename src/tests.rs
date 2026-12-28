@@ -122,6 +122,15 @@ fn the_presenter_makes_a_token_for_the_resource_good_for_five_minutes() {
         .err()
         .expect("a key presented for no policy should be refused");
     assert!(nobody.message.contains("party-x.sas"), "{nobody}");
+    let clear = SasPresenter
+        .present(
+            Identity::new(POLICY, &held),
+            AUTHORIZATION,
+            &Channel::clear(),
+        )
+        .err()
+        .expect("no token should be made for a clear channel");
+    assert!(clear.message.contains("this one is clear"), "{clear}");
 }
 
 #[test]
