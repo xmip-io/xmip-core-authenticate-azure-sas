@@ -75,7 +75,7 @@ fn a_token_is_written_as_the_namespace_wants_it_and_reads_back() {
 #[test]
 fn the_presenter_makes_a_token_for_the_resource_good_for_five_minutes() {
     let held = secret("secret");
-    let request = Request::new("POST", "/orders/messages").header("Host", "ns.local");
+    let request = Request::new("POST", "/orders/messages").header(codec::header::HOST, "ns.local");
     let mut making = SasPresenter
         .present(
             Identity::new(POLICY, &held),
@@ -99,7 +99,7 @@ fn the_presenter_makes_a_token_for_the_resource_good_for_five_minutes() {
     let good = before.saturating_add(LIFETIME)..=now().saturating_add(LIFETIME);
     assert!(good.contains(&made.expiry));
     let sent = request.header(
-        "Authorization",
+        codec::header::AUTHORIZATION,
         said.text().expect("the token should be text"),
     );
     assert_matches!(answered(&sent, before), Answer::Admitted { user, .. } if user == POLICY);
@@ -137,7 +137,7 @@ fn the_presenter_makes_a_token_for_the_resource_good_for_five_minutes() {
 fn a_wrong_key_an_expired_token_and_another_resource_are_each_refused_by_subcode() {
     let sent = |key: &str, resource: &str, expiry: u64| {
         let token = token(POLICY, key.as_bytes(), resource, expiry);
-        Request::new("POST", "/orders/messages").header("Authorization", &token)
+        Request::new("POST", "/orders/messages").header(codec::header::AUTHORIZATION, &token)
     };
     assert_matches!(
         answered(&sent("secret", RESOURCE, 2_000), 1_000),
@@ -150,10 +150,10 @@ fn a_wrong_key_an_expired_token_and_another_resource_are_each_refused_by_subcode
     let other = refused(&other);
     assert!(other.contains("another resource"), "{other}");
     let by_other = token("other", b"secret", RESOURCE, 2_000);
-    let request = Request::new("POST", "/orders").header("Authorization", &by_other);
+    let request = Request::new("POST", "/orders").header(codec::header::AUTHORIZATION, &by_other);
     assert!(refused(&answered(&request, 1_000)).contains("Refused"));
     assert!(refused(&answered(&Request::new("POST", "/"), 1_000)).starts_with("40105"));
-    let bare = Request::new("POST", "/").header("Authorization", "Bearer x");
+    let bare = Request::new("POST", "/").header(codec::header::AUTHORIZATION, "Bearer x");
     assert!(refused(&answered(&bare, 1_000)).starts_with("40104"));
     let gate = SasAuthenticator::new().holding(POLICY, secret("secret"));
     assert!(!format!("{gate:?}").contains("secret"), "never the key");

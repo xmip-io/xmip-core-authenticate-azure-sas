@@ -65,7 +65,7 @@ impl Claiming for Reading {
         let request = &signing.request;
         let token = parse(
             request
-                .header_value("authorization")
+                .header_value(codec::header::AUTHORIZATION)
                 .ok_or_else(|| AuthenticateError::new("40105: Missing authorization token"))?,
         )?;
         if !request.path.starts_with(token.path()) {
