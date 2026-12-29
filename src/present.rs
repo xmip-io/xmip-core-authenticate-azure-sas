@@ -46,7 +46,7 @@ impl Presenter for SasPresenter {
         kept_secret(
             &self.mechanism(),
             form,
-            *channel,
+            channel,
             "a token is good to whoever reads it until it expires",
         )?;
         identity.held(SecretKind::Password, "azure-sas")?;
