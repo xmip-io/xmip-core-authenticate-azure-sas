@@ -24,9 +24,9 @@
 //! ```text
 //! lib.rs      the token, written and read, and its HMAC: what both sides
 //!             compute
-//! present.rs  outward: a token made (authenticate::present)
+//! present.rs  outward: a token made (identity::authenticate::present)
 //! admit.rs    inward: a far end's token, its claim for the gates
-//!             (authenticate::admit), and the gate that checks the claim
+//!             (identity::authenticate::admit), and the gate that checks the claim
 //! ```
 //!
 //! **What a transport keeps.** A request reaches the presenter, and a far
@@ -55,10 +55,10 @@ pub use present::SasPresenter;
 
 use std::fmt::NumBuffer;
 
-use authenticate::AuthenticateError;
 use codec::base64;
 use codec::digest::HmacSha256;
 use codec::percent::{decode_pairs, encode};
+use identity::authenticate::AuthenticateError;
 use net::Target;
 use xcore::{Assurance, Clock, IdentityClass, Layer, Mechanism, SystemClock};
 

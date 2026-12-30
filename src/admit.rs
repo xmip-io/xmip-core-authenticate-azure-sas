@@ -1,5 +1,5 @@
 //! The inward side: a far end's token read into a claim for the gates
-//! (`authenticate::admit`), and the gate that checks the claim against the
+//! (`identity::authenticate::admit`), and the gate that checks the claim against the
 //! policy keys it holds.
 //!
 //! A far end hands the request in one step, as `net::http::signing` writes
@@ -14,12 +14,12 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
-use authenticate::admit::{Claim, Claiming, Inward, Opening};
-use authenticate::{AuthenticateError, Authenticator};
 use codec::base64;
 use codec::percent::encode;
 use context::Verified;
-use identify::Presented;
+use identity::authenticate::admit::{Claim, Claiming, Inward, Opening};
+use identity::authenticate::{AuthenticateError, Authenticator};
+use identity::identify::Presented;
 use xcore::{Mechanism, Secret};
 
 use crate::{SCHEME, mac, now, parse};

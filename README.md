@@ -1,6 +1,6 @@
-# xmip-core-authenticate-azure-sas
+# xmip-core-identity-azure-sas
 
-Authenticate by the Shared Access Signature every `servicebus.windows.net` namespace takes, both sides: a token a Location sends, made with the shared access policy key a Party holds, and a far end's token read into a claim the gates check. A technology of [xmip-core-authenticate](https://github.com/xmip-io/xmip-core-authenticate).
+Authenticate by the Shared Access Signature every `servicebus.windows.net` namespace takes, both sides: a token a Location sends, made with the shared access policy key a Party holds, and a far end's token read into a claim the gates check. A technology of [xmip-core-identity](https://github.com/xmip-io/xmip-core-identity).
 
 A token says three things:
 
@@ -19,7 +19,7 @@ A transport hands the request to both sides as one challenge (`net::http::signin
 
 The module declares its own mechanism, `azure-sas`, a shared secret that authenticates at the transport (`mechanism()`). It is the mechanism's computation in its own module (the owner, 2026-12-04: *Each authentication should be in its module aka repo*). A transport keeps only what frames the token, and links no mechanism (ADR-0068).
 
-`xmip-service` links the presenter, behind `authenticate-azure-sas`, which the Event Hubs and Service Bus transports bring. The inward side serves the tests' far ends alone (open problem 33).
+`xmip-service` links the presenter, behind `identity-azure-sas`, which the Event Hubs and Service Bus transports bring. The inward side serves the tests' far ends alone (open problem 33).
 
 ## Verification
 

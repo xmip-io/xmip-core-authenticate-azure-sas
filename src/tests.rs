@@ -2,8 +2,8 @@ use std::assert_matches;
 use std::sync::Arc;
 
 use super::*;
-use authenticate::admit::{Admit, Answer, Gated, Inward, Opening, Proving};
-use authenticate::present::{Channel, Identity, Presenter, Step};
+use identity::authenticate::admit::{Admit, Answer, Gated, Inward, Opening, Proving};
+use identity::authenticate::present::{Channel, Identity, Presenter, Step};
 use net::http::Request;
 use net::http::signing::challenge;
 use present::AUTHORIZATION;
@@ -45,7 +45,7 @@ fn refused(answer: &Answer) -> &str {
 fn the_mechanism_is_declared_here_as_a_shared_secret_that_authenticates() {
     let declared = mechanism();
     assert_eq!(declared.name(), "azure-sas");
-    assert_eq!(declared.module(), "xmip-core-authenticate-azure-sas");
+    assert_eq!(declared.module(), "xmip-core-identity-azure-sas");
     assert_eq!(declared.class(), IdentityClass::SharedSecret);
     assert_eq!(declared.layer(), Layer::Transport);
     assert!(declared.authenticates());

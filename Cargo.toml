@@ -1,10 +1,10 @@
 [package]
-name = "xmip-core-authenticate-azure-sas"
+name = "xmip-core-identity-azure-sas"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-repository = "https://github.com/xmip-io/xmip-core-authenticate-azure-sas"
-description = "Authenticate by the Shared Access Signature a servicebus.windows.net namespace takes, both sides: a token a Location sends made with a Party's shared access policy key, and a far end's token read into a claim the gates check. A xmip-core-authenticate technology."
+repository = "https://github.com/xmip-io/xmip-core-identity-azure-sas"
+description = "Authenticate by the Shared Access Signature a servicebus.windows.net namespace takes, both sides: a token a Location sends made with a Party's shared access policy key, and a far end's token read into a claim the gates check. A xmip-core-identity technology."
 publish.workspace = true
 
 [lib]
@@ -14,14 +14,13 @@ path = "src/lib.rs"
 # A Technology depends on its parent Capability, never the reverse
 # (repository-model.md), and on no sibling (ADR-0050 section 6): the
 # capability's error, its presenting and admitting traits and its gate.
-authenticate = { workspace = true }
+identity = { workspace = true }
 # The mechanism's type (xcore::Mechanism), which this module declares as the
 # one that implements it, the secret a key is held as, and the one clock a
 # token's expiry is counted on.
 xcore = { workspace = true }
-# The claim a far end's token is read into, `identify::Presented`, and the
+# The claim a far end's token is read into, `identity::identify::Presented`, and the
 # verdict the gate gives it, xmip-core-context's.
-identify = { workspace = true }
 context = { workspace = true }
 # The estate's HMAC-SHA256 (codec::digest), base 64 and percent encoding,
 # which a token is made of.
