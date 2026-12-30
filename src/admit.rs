@@ -44,48 +44,38 @@ impl Inward for SasInward {
     }
 
     fn open(&self, name: &str, opening: &Opening<'_>) -> Option<Box<dyn Claiming>> {
-        (name == SCHEME).then(|| {
-            Box::new(Reading {
-                named: opening.user.map(str::to_string),
-            }) as Box<dyn Claiming>
-        })
+        (name == SCHEME).then(|| opening.in_one(claimed))
     }
 }
 
-/// One request's token, and the policy its protocol named before it, where
-/// it named one.
-struct Reading {
-    named: Option<String>,
-}
-
-impl Claiming for Reading {
-    fn step(&mut self, response: &[u8]) -> Result<Claim, AuthenticateError> {
-        let signing = net::http::signing::read(response)
-            .map_err(|failure| AuthenticateError::new(failure.message))?;
-        let request = &signing.request;
-        let token = parse(
-            request
-                .header_value(codec::header::AUTHORIZATION)
-                .ok_or_else(|| AuthenticateError::new("40105: Missing authorization token"))?,
-        )?;
-        if !request.path.starts_with(token.path()) {
-            return Err(AuthenticateError::new(
-                "40103: Invalid authorization token signature — another resource",
-            ));
-        }
-        if let Some(named) = self.named.as_deref().filter(|named| *named != token.policy) {
-            return Err(AuthenticateError::new(format!(
-                "the token is made by '{}' where its protocol named '{named}'",
-                token.policy
-            )));
-        }
-        Ok(Claim::Presented(
-            Presented::passed(crate::mechanism(), token.policy)
-                .with_proof(RESOURCE, token.resource)
-                .with_proof(EXPIRY, token.expiry.to_string())
-                .with_proof(SIGNATURE, token.signature),
-        ))
+/// The claim one request's token makes, of the policy its protocol named
+/// before it, where it named one.
+fn claimed(named: Option<&str>, response: &[u8]) -> Result<Claim, AuthenticateError> {
+    let signing = net::http::signing::read(response)
+        .map_err(|failure| AuthenticateError::new(failure.message))?;
+    let request = &signing.request;
+    let token = parse(
+        request
+            .header_value(codec::header::AUTHORIZATION)
+            .ok_or_else(|| AuthenticateError::new("40105: Missing authorization token"))?,
+    )?;
+    if !request.path.starts_with(token.path()) {
+        return Err(AuthenticateError::new(
+            "40103: Invalid authorization token signature — another resource",
+        ));
     }
+    if let Some(named) = named.filter(|named| *named != token.policy) {
+        return Err(AuthenticateError::new(format!(
+            "the token is made by '{}' where its protocol named '{named}'",
+            token.policy
+        )));
+    }
+    Ok(Claim::Presented(
+        Presented::passed(crate::mechanism(), token.policy)
+            .with_proof(RESOURCE, token.resource)
+            .with_proof(EXPIRY, token.expiry.to_string())
+            .with_proof(SIGNATURE, token.signature),
+    ))
 }
 
 /// The gate: an `azure-sas` claim checked against the key held for its
